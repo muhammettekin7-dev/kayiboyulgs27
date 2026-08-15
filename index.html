@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LGS 8. Sınıf Kelime Portalı</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #eef2f3; margin: 0; padding: 20px; display: flex; justify-content: center; }
+        .container { background: #fff; width: 100%; max-width: 650px; padding: 25px; border-radius: 12px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); text-align: center; }
+        .nav-btn { padding: 10px 15px; margin: 5px; border: none; border-radius: 6px; background: #3498db; color: white; font-weight: bold; cursor: pointer; }
+        .nav-btn:hover { background: #2980b9; }
+        .admin-btn { background: #e74c3c; }
+        .admin-btn:hover { background: #c0392b; }
+        .tab-content { display: none; margin-top: 20px; }
+        .active { display: block; }
+        
+        /* Flashcard Stili */
+        .card { background: #f8f9fa; border: 2px solid #3498db; border-radius: 10px; padding: 40px; font-size: 24px; font-weight: bold; cursor: pointer; user-select: none; transition: transform 0.2s; }
+        .card:active { transform: scale(0.98); }
+        
+        /* Form & Liste Stili */
+        select, input { width: 80%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 5px; font-size: 15px; }
+        .student-stats { background: #e8f8f5; border: 1px solid #2ecc71; padding: 15px; border-radius: 8px; margin-top: 15px; text-align: left; }
+        .admin-box { background: #fdf2e9; border: 1px solid #e67e22; padding: 15px; border-radius: 8px; margin-top: 15px; text-align: left; }
+        .student-row { display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid #eee; }
+        
+        /* Kahoot Butonu */
+        .kahoot-btn { display: inline-block; padding: 15px 30px; background: #46178f; color: white; text-decoration: none; font-size: 18px; font-weight: bold; border-radius: 8px; margin-top: 20px; }
+        .kahoot-btn:hover { background: #331067; }
+    </style>
+
+    <!-- Firebase SDK (Canlı Veritabanı Modülleri) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+</head>
+<body>
+
+<div class="container">
+    <h2>LGS 8. Sınıf Kelime Portalı</h2>
+    
+    <!-- Menü Butonları -->
+    <div>
+        <button class="nav-btn" onclick="showTab('flashcard')">1) Flashcards</button>
+        <button class="nav-btn" onclick="showTab('students')">2) Öğrenci Takip</button>
+        <button class="nav-btn" onclick="showTab('kahoot')">3) Kahoot</button>
+        <button class="nav-btn admin-btn" onclick="showTab('admin')">⚙️ Öğretmen Modu</button>
+    </div>
+
+    <!-- 1) FLASHCARD SEKMESİ -->
+    <div id="flashcard" class="tab-content active">
+        <h3>Kelime Kartları</h3>
+        <p><small>(Karta tıklayarak Türkçesini görün)</small></p>
+        <div class="card" id="card-element" onclick="flipCard()">Yükleniyor...</div>
+        <br>
+        <button class="nav-btn" onclick="prevCard()">← Önceki</button>
+        <button class="nav-btn" onclick="nextCard()">Sonraki →</button>
+    </div>
+
+    <!-- 2) ÖĞRENCİ TAKİP SEKMESİ -->
+    <div id="students" class="tab-content">
+        <h3>Sınıf İlerleme Takibi</h3>
+        <label for="student-select">Öğrenci Seçin:</label><br>
+        <select id="student-select" onchange="loadStudentProgress()">
+            <option value="">-- Öğrenci Seç --</option>
+        </select>
+        
+        <div id="progress-info" class="student-stats" style="display:none;">
+            <p><strong>Öğrenci:</strong> <span id="st-name">-</span></p>
+            <p><strong>Ezberlenen Kelime:</strong> <span id="st-count">0</span> / <span id="total-words-count">0</span></p>
+            <button class="nav-btn" style="background:#2ecc71;" onclick="addProgress()">+1 Kelime Tamamlandı</button>
+        </div>
+    </div>
+
+    <!-- 3) KAHOOT SEKMESİ -->
+    <div id="kahoot" class="tab-content">
+        <h3>Canlı Yarışma Katılımı</h3>
+        <p>Sınıf içi canlı yarışmaya katılmak için aşağıdaki butona tıklayın:</p>
+        <a id="kahoot-link" href="https://kahoot.it" target="_blank" class="kahoot-btn">Kahoot Yarışmasına Katıl 🚀</a>
+    </div>
+
+    <!-- 4) ÖĞRETMEN / ADMİN SEKMESİ -->
+    <div id="admin" class="tab-content">
+        <h3>Öğretmen Paneli</h3>
+        
+        <div id="admin-login-box">
+            <input type="password" id="admin-pass" placeholder="Şifre giriniz (Varsayılan: 1234)"><br>
+            <button class="nav-btn" onclick="checkAdmin()">Giriş Yap</button>
+        </div>
+
+        <div id="admin-controls" style="display:none;">
+            <div class="admin-box">
+                <h4>➕ Öğrenci Ekle</h4>
+                <input type="text" id="new-student-name" placeholder="Öğrenci Adı Soyadı">
+                <button class="nav-btn" style="background:#2ecc71;" onclick="addNewStudent()">Ekle</button>
+            </div>
+
+            <div class="admin-box">
+                <h4>➕ Yeni Kelime Ekle</h4>
+                <input type="text" id="new-word-en" placeholder="İngilizce Kelime (Örn: Back up)"><br>
+                <input type="text" id="new-word-tr" placeholder="Türkçe Karşılığı (Örn: Desteklemek)">
+                <button class="nav-btn" style="background:#2ecc71;" onclick="addNewWord()">Kelimeyi Ekle</button>
+            </div>
+
+            <div class="admin-box">
+                <h4>🔗 Kahoot Linki Güncelle</h4>
+                <input type="text" id="new-kahoot-url" placeholder="https://kahoot.it/...">
+                <button class="nav-btn" style="background:#e67e22;" onclick="updateKahootUrl()">Linki Güncelle</button>
+            </div>
+
+            <div class="admin-box">
+                <h4>📊 Tüm Sınıf İlerleme Durumu</h4>
+                <div id="all-students-list">Yükleniyor...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Birebir Doğrulanmış Firebase Bağlantı Bilgileri
+    const firebaseConfig = {
+        apiKey: "AIzaSyAcdcU96l2yEtIbdHDTkMLmU4Yw05H7cP8",
+        authDomain: "kayiboyulgs.firebaseapp.com",
+        databaseURL: "https://kayiboyulgs-default-rtdb.firebaseio.com",
+        projectId: "kayiboyulgs",
+        storageBucket: "kayiboyulgs.firebasestorage.app",
+        messagingSenderId: "599909539925",
+        appId: "1:599909539925:web:fe9765c95c1085def134dc"
+    };
+
+    // Firebase Başlatma
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let words = [];
+    let students = {};
+    let cardIndex = 0;
+    let isEnglish = true;
+
+    // Firebase Canlı Veri Dinleme
+    db.ref().on('value', (snapshot) => {
+        const data = snapshot.val() || {};
+        
+        words = data.words || [
+            { en: "Back up", tr: "Desteklemek" },
+            { en: "Count on", tr: "Güvenmek" },
+            { en: "Unbearable", tr: "Katlanılmaz" },
+            { en: "Ingredient", tr: "Malzeme" }
+        ];
+
+        students = data.students || {
+            "Ahmet": 0,
+            "Ayşe": 0,
+            "Mehmet": 0,
+            "Zeynep": 0
+        };
+
+        const kahootUrl = data.kahootUrl || "https://kahoot.it";
+        document.getElementById('kahoot-link').href = kahootUrl;
+
+        renderStudents();
+        updateCard();
+        renderAdminProgress();
+    });
+
+    function showTab(tabId) {
+        document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+    }
+
+    function updateCard() {
+        if (!words || words.length === 0) {
+            document.getElementById('card-element').innerText = "Henüz kelime eklenmedi.";
+            return;
+        }
+        if (cardIndex >= words.length) cardIndex = 0;
+        isEnglish = true;
+        document.getElementById('card-element').innerText = words[cardIndex].en;
+        document.getElementById('card-element').style.borderColor = "#3498db";
+    }
+
+    function flipCard() {
+        if (!words || words.length === 0) return;
+        if (isEnglish) {
+            document.getElementById('card-element').innerText = words[cardIndex].tr;
+            document.getElementById('card-element').style.borderColor = "#2ecc71";
+        } else {
+            document.getElementById('card-element').innerText = words[cardIndex].en;
+            document.getElementById('card-element').style.borderColor = "#3498db";
+        }
+        isEnglish = !isEnglish;
+    }
+
+    function nextCard() {
+        if (!words || words.length === 0) return;
+        cardIndex = (cardIndex + 1) % words.length;
+        updateCard();
+    }
+
+    function prevCard() {
+        if (!words || words.length === 0) return;
+        cardIndex = (cardIndex - 1 + words.length) % words.length;
+        updateCard();
+    }
+
+    function renderStudents() {
+        const select = document.getElementById('student-select');
+        const selectedValue = select.value;
+        select.innerHTML = '<option value="">-- Öğrenci Seç --</option>';
+        
+        Object.keys(students).forEach(st => {
+            const opt = document.createElement('option');
+            opt.value = st;
+            opt.innerText = st;
+            select.appendChild(opt);
+        });
+
+        if (selectedValue && students[selectedValue] !== undefined) {
+            select.value = selectedValue;
+            loadStudentProgress();
+        }
+    }
+
+    function loadStudentProgress() {
+        const student = document.getElementById('student-select').value;
+        if (!student) {
+            document.getElementById('progress-info').style.display = 'none';
+            return;
+        }
+        document.getElementById('progress-info').style.display = 'block';
+        document.getElementById('st-name').innerText = student;
+        document.getElementById('total-words-count').innerText = words.length;
+        document.getElementById('st-count').innerText = students[student] || 0;
+    }
+
+    function addProgress() {
+        const student = document.getElementById('student-select').value;
+        if (!student) return;
+        
+        let currentCount = students[student] || 0;
+        if (currentCount < words.length) {
+            currentCount++;
+            db.ref('students/' + student).set(currentCount);
+        } else {
+            alert("Tüm kelimeler zaten tamamlandı!");
+        }
+    }
+
+    function checkAdmin() {
+        const pass = document.getElementById('admin-pass').value;
+        if (pass === "1234") {
+            document.getElementById('admin-login-box').style.display = 'none';
+            document.getElementById('admin-controls').style.display = 'block';
+        } else {
+            alert("Hatalı şifre!");
+        }
+    }
+
+    function addNewStudent() {
+        const nameInput = document.getElementById('new-student-name');
+        const name = nameInput.value.trim();
+        if (name) {
+            db.ref('students/' + name).set(0);
+            nameInput.value = '';
+            alert(`${name} veritabanına eklendi!`);
+        }
+    }
+
+    function addNewWord() {
+        const enInput = document.getElementById('new-word-en');
+        const trInput = document.getElementById('new-word-tr');
+        const en = enInput.value.trim();
+        const tr = trInput.value.trim();
+
+        if (en && tr) {
+            words.push({ en, tr });
+            db.ref('words').set(words);
+            enInput.value = '';
+            trInput.value = '';
+            alert("Yeni kelime canlı veritabanına eklendi!");
+        }
+    }
+
+    function updateKahootUrl() {
+        const urlInput = document.getElementById('new-kahoot-url');
+        const url = urlInput.value.trim();
+        if (url) {
+            db.ref('kahootUrl').set(url);
+            urlInput.value = '';
+            alert("Kahoot linki güncellendi!");
+        }
+    }
+
+    function renderAdminProgress() {
+        const container = document.getElementById('all-students-list');
+        container.innerHTML = '';
+        Object.keys(students).forEach(st => {
+            const row = document.createElement('div');
+            row.className = 'student-row';
+            row.innerHTML = `<span><strong>${st}:</strong></span> <span>${students[st]} / ${words.length} Kelime</span>`;
+            container.appendChild(row);
+        });
+    }
+</script>
+
+</body>
+</html>
