@@ -14,22 +14,21 @@
         .tab-content { display: none; margin-top: 20px; }
         .active { display: block; }
         
-        /* Flashcard Stili */
-        .card { background: #f8f9fa; border: 2px solid #3498db; border-radius: 10px; padding: 40px; font-size: 24px; font-weight: bold; cursor: pointer; user-select: none; transition: transform 0.2s; }
-        .card:active { transform: scale(0.98); }
+        /* Flashcard & Test Stili */
+        .card { background: #f8f9fa; border: 2px solid #3498db; border-radius: 10px; padding: 30px; font-size: 24px; font-weight: bold; cursor: pointer; user-select: none; }
+        .quiz-box { background: #f4f6f7; border: 1px solid #dcdde1; padding: 20px; border-radius: 10px; margin-top: 15px; }
+        .quiz-question { font-size: 22px; font-weight: bold; color: #2c3e50; margin-bottom: 15px; }
+        .option-btn { display: block; width: 100%; padding: 12px; margin: 8px 0; background: #ffffff; border: 2px solid #3498db; border-radius: 8px; font-size: 16px; font-weight: 600; color: #2c3e50; cursor: pointer; transition: 0.2s; }
+        .option-btn:hover { background: #ebf5fb; }
         
         /* Form & Liste Stili */
         select, input { width: 80%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 5px; font-size: 15px; }
         .student-stats { background: #e8f8f5; border: 1px solid #2ecc71; padding: 15px; border-radius: 8px; margin-top: 15px; text-align: left; }
         .admin-box { background: #fdf2e9; border: 1px solid #e67e22; padding: 15px; border-radius: 8px; margin-top: 15px; text-align: left; }
         .student-row { display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid #eee; }
-        
-        /* Kahoot Butonu */
         .kahoot-btn { display: inline-block; padding: 15px 30px; background: #46178f; color: white; text-decoration: none; font-size: 18px; font-weight: bold; border-radius: 8px; margin-top: 20px; }
-        .kahoot-btn:hover { background: #331067; }
     </style>
 
-    <!-- Firebase SDK (Canlı Veritabanı Modülleri) -->
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
 </head>
@@ -38,10 +37,9 @@
 <div class="container">
     <h2>LGS 8. Sınıf Kelime Portalı</h2>
     
-    <!-- Menü Butonları -->
     <div>
         <button class="nav-btn" onclick="showTab('flashcard')">1) Flashcards</button>
-        <button class="nav-btn" onclick="showTab('students')">2) Öğrenci Takip</button>
+        <button class="nav-btn" onclick="showTab('students')">2) Kelime Testi & Takip</button>
         <button class="nav-btn" onclick="showTab('kahoot')">3) Kahoot</button>
         <button class="nav-btn admin-btn" onclick="showTab('admin')">⚙️ Öğretmen Modu</button>
     </div>
@@ -56,18 +54,22 @@
         <button class="nav-btn" onclick="nextCard()">Sonraki →</button>
     </div>
 
-    <!-- 2) ÖĞRENCİ TAKİP SEKMESİ -->
+    <!-- 2) KELİME TESTİ VE ÖĞRENCİ TAKİP SEKMESİ -->
     <div id="students" class="tab-content">
-        <h3>Sınıf İlerleme Takibi</h3>
-        <label for="student-select">Öğrenci Seçin:</label><br>
+        <h3>Kelime Testi</h3>
+        <label for="student-select"><strong>Öğrenci Seçin:</strong></label><br>
         <select id="student-select" onchange="loadStudentProgress()">
             <option value="">-- Öğrenci Seç --</option>
         </select>
         
         <div id="progress-info" class="student-stats" style="display:none;">
-            <p><strong>Öğrenci:</strong> <span id="st-name">-</span></p>
-            <p><strong>Ezberlenen Kelime:</strong> <span id="st-count">0</span> / <span id="total-words-count">0</span></p>
-            <button class="nav-btn" style="background:#2ecc71;" onclick="addProgress()">+1 Kelime Tamamlandı</button>
+            <p><strong>Öğrenci:</strong> <span id="st-name">-</span> | <strong>Başarı Puanı:</strong> <span id="st-count">0</span> / <span id="total-words-count">0</span></p>
+        </div>
+
+        <div id="quiz-area" class="quiz-box" style="display:none;">
+            <div class="quiz-question" id="quiz-word">Kelime Yükleniyor...</div>
+            <div id="quiz-options"></div>
+            <div id="quiz-feedback" style="margin-top: 10px; font-weight: bold;"></div>
         </div>
     </div>
 
@@ -96,8 +98,8 @@
 
             <div class="admin-box">
                 <h4>➕ Yeni Kelime Ekle</h4>
-                <input type="text" id="new-word-en" placeholder="İngilizce Kelime (Örn: Back up)"><br>
-                <input type="text" id="new-word-tr" placeholder="Türkçe Karşılığı (Örn: Desteklemek)">
+                <input type="text" id="new-word-en" placeholder="İngilizce Kelime"><br>
+                <input type="text" id="new-word-tr" placeholder="Türkçe Karşılığı">
                 <button class="nav-btn" style="background:#2ecc71;" onclick="addNewWord()">Kelimeyi Ekle</button>
             </div>
 
@@ -116,7 +118,6 @@
 </div>
 
 <script>
-    // Birebir Doğrulanmış Firebase Bağlantı Bilgileri
     const firebaseConfig = {
         apiKey: "AIzaSyAcdcU96l2yEtIbdHDTkMLmU4Yw05H7cP8",
         authDomain: "kayiboyulgs.firebaseapp.com",
@@ -127,7 +128,6 @@
         appId: "1:599909539925:web:fe9765c95c1085def134dc"
     };
 
-    // Firebase Başlatma
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
 
@@ -135,8 +135,8 @@
     let students = {};
     let cardIndex = 0;
     let isEnglish = true;
+    let currentQuizWord = null;
 
-    // Firebase Canlı Veri Dinleme
     db.ref().on('value', (snapshot) => {
         const data = snapshot.val() || {};
         
@@ -149,9 +149,7 @@
 
         students = data.students || {
             "Ahmet": 0,
-            "Ayşe": 0,
-            "Mehmet": 0,
-            "Zeynep": 0
+            "Ayşe": 0
         };
 
         const kahootUrl = data.kahootUrl || "https://kahoot.it";
@@ -168,10 +166,7 @@
     }
 
     function updateCard() {
-        if (!words || words.length === 0) {
-            document.getElementById('card-element').innerText = "Henüz kelime eklenmedi.";
-            return;
-        }
+        if (!words || words.length === 0) return;
         if (cardIndex >= words.length) cardIndex = 0;
         isEnglish = true;
         document.getElementById('card-element').innerText = words[cardIndex].en;
@@ -180,13 +175,8 @@
 
     function flipCard() {
         if (!words || words.length === 0) return;
-        if (isEnglish) {
-            document.getElementById('card-element').innerText = words[cardIndex].tr;
-            document.getElementById('card-element').style.borderColor = "#2ecc71";
-        } else {
-            document.getElementById('card-element').innerText = words[cardIndex].en;
-            document.getElementById('card-element').style.borderColor = "#3498db";
-        }
+        document.getElementById('card-element').innerText = isEnglish ? words[cardIndex].tr : words[cardIndex].en;
+        document.getElementById('card-element').style.borderColor = isEnglish ? "#2ecc71" : "#3498db";
         isEnglish = !isEnglish;
     }
 
@@ -224,30 +214,68 @@
         const student = document.getElementById('student-select').value;
         if (!student) {
             document.getElementById('progress-info').style.display = 'none';
+            document.getElementById('quiz-area').style.display = 'none';
             return;
         }
         document.getElementById('progress-info').style.display = 'block';
+        document.getElementById('quiz-area').style.display = 'block';
         document.getElementById('st-name').innerText = student;
         document.getElementById('total-words-count').innerText = words.length;
         document.getElementById('st-count').innerText = students[student] || 0;
+        
+        generateQuestion();
     }
 
-    function addProgress() {
-        const student = document.getElementById('student-select').value;
-        if (!student) return;
+    function generateQuestion() {
+        if (!words || words.length === 0) return;
         
-        let currentCount = students[student] || 0;
-        if (currentCount < words.length) {
-            currentCount++;
-            db.ref('students/' + student).set(currentCount);
+        document.getElementById('quiz-feedback').innerText = '';
+        currentQuizWord = words[Math.floor(Math.random() * words.length)];
+        document.getElementById('quiz-word').innerText = `"${currentQuizWord.en}" ne demek?`;
+
+        let options = [currentQuizWord.tr];
+        while (options.length < Math.min(4, words.length)) {
+            let randomTr = words[Math.floor(Math.random() * words.length)].tr;
+            if (!options.includes(randomTr)) {
+                options.push(randomTr);
+            }
+        }
+        
+        options.sort(() => Math.random() - 0.5);
+
+        const optionsContainer = document.getElementById('quiz-options');
+        optionsContainer.innerHTML = '';
+        options.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerText = opt;
+            btn.onclick = () => checkAnswer(opt);
+            optionsContainer.appendChild(btn);
+        });
+    }
+
+    function checkAnswer(selectedTr) {
+        const student = document.getElementById('student-select').value;
+        const feedback = document.getElementById('quiz-feedback');
+        
+        if (selectedTr === currentQuizWord.tr) {
+            feedback.style.color = '#2ecc71';
+            feedback.innerText = '👏 Doğru Cevap!';
+            
+            let currentScore = students[student] || 0;
+            if (currentScore < words.length) {
+                db.ref('students/' + student).set(currentScore + 1);
+            }
+            setTimeout(generateQuestion, 1200);
         } else {
-            alert("Tüm kelimeler zaten tamamlandı!");
+            feedback.style.color = '#e74c3c';
+            feedback.innerText = `❌ Yanlış! Doğru cevap: "${currentQuizWord.tr}"`;
+            setTimeout(generateQuestion, 2000);
         }
     }
 
     function checkAdmin() {
-        const pass = document.getElementById('admin-pass').value;
-        if (pass === "1234") {
+        if (document.getElementById('admin-pass').value === "1234") {
             document.getElementById('admin-login-box').style.display = 'none';
             document.getElementById('admin-controls').style.display = 'block';
         } else {
@@ -296,7 +324,7 @@
         Object.keys(students).forEach(st => {
             const row = document.createElement('div');
             row.className = 'student-row';
-            row.innerHTML = `<span><strong>${st}:</strong></span> <span>${students[st]} / ${words.length} Kelime</span>`;
+            row.innerHTML = `<span><strong>${st}:</strong></span> <span>${students[st]} Puan</span>`;
             container.appendChild(row);
         });
     }
